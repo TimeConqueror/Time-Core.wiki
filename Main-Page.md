@@ -1,6 +1,6 @@
 Welcome to the TimeCore wiki!
 
-Features of the mod:
+Core Features:
 
 <p><b>Obj Model Loader</b> - For now it supports triangular and square faces. Models can be loaded via ObjModelLoader. Example of using these models can be viewed in example package.</p>
 <p><b>Obj Model Generator</b> - WARNING: BETA! Converts entity models that was created via code into OBJ files. Can be called via /timecore genobj <entity> command.</p>
