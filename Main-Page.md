@@ -10,4 +10,4 @@ Log Helper - Advanced Logger that can print messages which appears only in devel
 Profiler - Simply allows to understand how much time was spent on this or that action.
 
 Contents:
-* [.rp FIle Creation](https://github.com/TimeConqueror/TimeCore/wiki/.rp-File-Creation)
+* [.rp File Creation](https://github.com/TimeConqueror/TimeCore/wiki/.rp-File-Creation)
