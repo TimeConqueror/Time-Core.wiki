@@ -176,7 +176,7 @@ DelayedAction constructor:
 * `animationLayer` - layer, where animation will be played.
 
 ### Extra settings:
-* `.setDelayPredicate()` determines in which moment of time (relatively to the playing animation, in milliseconds) task, which is set by `setOnCall()` will be run. See `StandardDelayPredicates` for common predicates. Default: `StandardDelayPredicates.onStart`.
+* `setDelayPredicate()` determines in which moment of time (relatively to the playing animation, in milliseconds) task, which is set by `setOnCall()` will be run. See `StandardDelayPredicates` for common predicates. Default: `StandardDelayPredicates.onStart`.
 * `setOnCall()` - task, that will be run, when the predicate from `.setDelayPredicate()` will return true. Default: `() -> {}`.
 
 So far, task from `setOnCall` can only be played once per animation.
@@ -184,6 +184,8 @@ So far, task from `setOnCall` can only be played once per animation.
 TimeCore also has some built-in animated Entity AI Goals/Tasks, which you can use. They are located in `ru.timeconqueror.timecore.animation.entityai` package.
 
 ### Executing:
-To run the action, use `ActionMaanager.enableAction()`.
+To run the action, use `ActionManager.enableAction()`.
+
 To remove the action use `ActionManager.disableAction()`.
+
 To check if the action with the same id is already enabled use `ActionManager.isActionEnabled`.
