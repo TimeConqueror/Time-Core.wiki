@@ -1,6 +1,6 @@
 For animation to be used you don't need to write it manually, it will be loaded from the mod's resources.
 
-***Full example can be seen in this package: `ru.timeconqueror.timecore.animation_example`***
+***Full examples can be seen in this package: `ru.timeconqueror.timecore.animation_example`***
 
 ## Prologue. How to create animations and models for entities?
 One of the most convenient way to do them in my opinion is Blockbench. The JSON models that are needed for animations are nothing more than the Bedrock Entity Model, which can also be done in Blockbench ([Link](https://blockbench.net/)).
@@ -61,11 +61,16 @@ public class EntityRegistry {
 
 The JSON model has a `setScaleMultiplier` method that can be used to change the initial scale of the model.
 
-## 3. Action Manager, Animation Manager, AnimationStarter.
-The Action Manager is the entry point for everything related to animations, and it also manages animated actions.
+## 3. AnimationSystem
+The AnimationSystem is the entry point for everything related to animations. 
+From this object we can refer to `ActionManager` and `AnimationManager` via its getters.
+
+## 4. Action Manager, Animation Manager, AnimationStarter.
+
+The `Action Manager` manages animated actions.
 Using its `enableAction` and` disableAction` methods, you can enable and disable delayed actions (for example, on a tick or if something happened), which immediately start the animation, and then at a specified time (while this animation is being performed) perform some tasks. After the animation ends, the action will turn itself off.
 
-From the `ActionManager`, we can refer to the `AnimationManager` with `getAnimationManager()`. It allows you to directly control the animations themselves.
+The `AnimationManager` allows you to directly control the animations themselves.
 When the animation is played, it's divided into so-called `layers`. They are needed in order to be able to simultaneously play several animations at once for one entity. `Layer` contains:
 1. `blendType`. It determines how animation on this layer will be applied to the entity depending on the previous ones. 
 `BLENDING`: Animation on this layer will overwrite all positions, rotations, scales that were applied by the animations on the previous layers; 
@@ -80,59 +85,63 @@ Its optional settings ( which you can change with setters):
 * `speed` - a factor that will speed up or slow down the animation. **Default: 1F**.
 * `nextAnimation` - setting with which you can make a chain of played animations. As soon as one ends, the next one will start immediately. This setting will avoid unpleasant flickering when moving from one animation to another. **Default: null**.
 
-## 4. Applying animations to `LivingEntity`.
-So for the animations to work, we need to make the entity class implement the interface `AnimationProvider <YourEntityClass>`.
-Now you need a field containing the Action Manager of this creature: `private final ActionManager <FloroEntity> actionManager;` and this is the field that should be returned in the `getActionManager` method of the `AnimationProvider` interface.
+## 5. Applying animations to `LivingEntity`, `Entity` or `Tile Entity`.
+All setup you need to bind animation system to Living Entity will be almostly the same for Entity and Tile Entity, specific details will be covered.
+
+So for the animations to work, we need to make the entity class implement the interface `AnimatedObject`.
+Now you need a field containing the Animation System of this creature: `private final AnimationSystem<FloroEntity> animationSystem;` and this is the field that should be returned in the `getSystem` method of the `AnimatedObject` interface.
 
 Result: 
 ```java
-public class FloroEntity extends MonsterEntity implements IRangedAttackMob, AnimationProvider<FloroEntity> {
-    private final ActionManager<FloroEntity> actionManager;
+public class FloroEntity extends MonsterEntity implements IRangedAttackMob, AnimatedObject<FloroEntity> {
+    private final AnimationSystem<FloroEntity> animationSystem;
     
     ...
 
     @Override
-    public @NotNull ActionManager<FloroEntity> getActionManager() {
-        return actionManager;
+    public @NotNull AnimationSystem<FloroEntity> getSystem() {
+        return animationSystem;
     }
 }
 ```
 
-Next, you need to initialize `ActionManager`. This must be done in the Entity `constructor` with` ActionManagerBuilder.create`.
-As a param `ActionManagerBuilder.create` requires `AnimationManagerBuilder`, which can be created via `AnimationManagerBuilder.create`.
-`AnimationManagerBuilder`'s settings:
-* `addLayer` - adds layer to the animation manager with provided `layerName`, `blendType` and `weight`, which are described earlier.
-* `addMainLayer` - adds the layer with the `AnimationConstants.MAIN_LAYER_NAME` name, `OVERRIDE` blend type and weight, which is equal 1. ussually you don't need it. It will be added automatically as a single layer, if you don't add any layer by yourselves.
-* `addWalkingAnimationHandling`. This is a built-in way of handling walking animations. Here you need to provide an animation, which will be started, when entity walks and the name of the layer, where this animation will be played. Animation should be **looped**!
+Next, you need to create `Animation System` object. This must be done in the Entity `constructor` via `ru.timeconqueror.timecore.api.animation.builders.AnimationSystemBuilder`.
+For entity you should choose one of the static methods with name `forEntity`, for tile entities - `forTileEntity`.
+Params:
+* `entity` - the entity, for which we create an animation system. (for tile entities it will be `tileEntity`)
+* `world` - the world of that entity.
+* `animationManagerTuner` - the settings, which you can apply onto the animation manager:
+	* `addLayer` - adds layer to the animation manager with provided `layerName`, `blendType` and `weight`, which are described earlier.
+	* `addMainLayer` - adds the layer with the `AnimationConstants.MAIN_LAYER_NAME` name, `OVERRIDE` blend type and weight, which is equal 1. Usually you don't need it. It will be added automatically as a single layer, if you don't add any layer by yourselves.
+* `predefinedAnimationsTuner` - the settings, where you can setup predefined animations with built-in support, such as idle animation, walking, etc. _By the way, idle and walking animations should be infinite, so don't forget to make them **looped**!_
 
 ```java
-public class FloroEntity extends MonsterEntity implements IRangedAttackMob, AnimationProvider<FloroEntity> {
+public class FloroEntity extends MonsterEntity implements IRangedAttackMob, AnimatedObject<FloroEntity> {
     private static final String LAYER_SHOWING = "showing";
     private static final String LAYER_WALKING = "walking";
     private static final String LAYER_ATTACK = "attack";
 
-    private final ActionManager<FloroEntity> actionManager;
+    private final AnimationSystem<FloroEntity> animationSystem;
 
     public FloroEntity(EntityType<? extends FloroEntity> type, World world) {
         super(type, world);
 
-        actionManager = ActionManagerBuilder.<FloroEntity>create(
-                AnimationManagerBuilder.create()
-                        .addLayer(LAYER_SHOWING, BlendType.OVERRIDE, 1F)
-                        .addLayer(LAYER_WALKING, BlendType.ADDING, 1F)
-                        .addLayer(LAYER_ATTACK, BlendType.ADDING, 0.9F)
-                        .addWalkingAnimationHandling(new AnimationStarter(Animations.floroWalk).setSpeed(3F), LAYER_WALKING)
-        ).build(this, world);
+        animationSystem = AnimationSystemBuilder.forEntity(this, world, animationManagerBuilder -> {
+            animationManagerBuilder.addLayer(LAYER_SHOWING, BlendType.OVERRIDE, 1F);
+            animationManagerBuilder.addLayer(LAYER_WALKING, BlendType.ADDING, 1F);
+            animationManagerBuilder.addLayer(LAYER_ATTACK, BlendType.ADDING, 0.9F);
+        }, predefinedAnimations -> {
+            predefinedAnimations.setWalkingAnimation(new AnimationStarter(EntityAnimations.floroWalk).setSpeed(3F), LAYER_WALKING);
+        });
     }
 
-    @Override
-    public @NotNull ActionManager<FloroEntity> getActionManager() {
-        return actionManager;
+    public @NotNull AnimationSystem<FloroEntity> getSystem() {
+        return animationSystem;
     }
 }
 ```
 
-## 4. How to use Animations:
+## 6. How to use Animations:
 
 The following methods can be used to start the animation (they do the same thing):
 * `AnimationAPI.startAnimation`
@@ -149,7 +158,7 @@ To remove the animation that is currently playing on the layer, you can use the 
 Animations can be manipulated on either side, be it client or server, they will sync.
 You can run them at any time in the existence of a entity, for example, on `tick`.
 
-## 5. How to use `Delayed Action`s
+## 7. How to use `Delayed Action`s
 Delayed Actions are needed in order to play some tasks at some point while the animation is running.
 They are very useful for animated versions of Entity's AI.
 
